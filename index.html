@@ -7,23 +7,24 @@
   <title>Diário da Luísa</title>
   <style>
     :root{--bg:#f7f5f0;--card:#fff;--ink:#24302c;--muted:#75817b;--line:#e7e8e1;--green:#557c68;--green2:#e8f0e9;--peach:#f5e7dc;--blue:#e8eef5;--shadow:0 8px 26px rgba(38,54,45,.07)}
-    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     .wrap{max-width:760px;margin:auto;padding:20px 16px 48px}
     header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 22px}
     .brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:15px;background:var(--green2);display:grid;place-items:center;font-size:23px}
-    h1{font-size:24px;margin:0;letter-spacing:-.5px} .sub{color:var(--muted);font-size:13px}
+    h1{font-size:24px;margin:0;letter-spacing:-.5px}.sub{color:var(--muted);font-size:13px}
     .pill{border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:var(--muted);font-size:12px;background:#fff}
     .hero{background:linear-gradient(135deg,#eaf1e9,#f7eee7);border-radius:24px;padding:20px;margin-bottom:16px}
     .hero h2{margin:0 0 4px;font-size:20px}.hero p{margin:0;color:#627168;font-size:14px}
-    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
-    .stat{background:rgba(255,255,255,.78);border-radius:16px;padding:12px}.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--muted)}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+    .stat{background:rgba(255,255,255,.78);border-radius:16px;padding:12px;min-width:0}.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--muted)}
     .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0;box-shadow:var(--shadow)}
     .card h3{margin:0 0 12px;font-size:17px}.row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}
     button{border:0;border-radius:14px;padding:12px 15px;background:var(--green);color:white;font-weight:650;font-size:14px;cursor:pointer}
-    button.secondary{background:var(--green2);color:var(--green)} button.ghost{background:#f4f5f1;color:var(--ink)} button:disabled{opacity:.5}
+    button.secondary{background:var(--green2);color:var(--green)}button.ghost{background:#f4f5f1;color:var(--ink)}button:disabled{opacity:.5}
     .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions button{min-height:54px}
     label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
-    input,select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+    input,select,textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
     textarea{min-height:66px;resize:vertical}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .phase{display:grid;grid-template-columns:1fr 1fr;gap:9px}.phase .field{background:#fafbf8;padding:10px;border-radius:13px}
     .phase label{margin-top:0}.phase input{padding:9px}
@@ -34,7 +35,7 @@
     .section-title{display:flex;justify-content:space-between;align-items:center}
     .login{max-width:430px;margin:12vh auto;background:white;border-radius:24px;padding:24px;box-shadow:var(--shadow)}
     .login h2{margin-top:0}.footer{text-align:center;color:var(--muted);font-size:11px;padding:18px}
-    @media(max-width:420px){.stats{gap:7px}.stat{padding:10px}.stat b{font-size:19px}.grid2{grid-template-columns:1fr}.wrap{padding:14px 12px 36px}}
+    @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:10px}.stat b{font-size:20px}.grid2{grid-template-columns:1fr}.wrap{padding:14px 12px 36px}}
   </style>
 </head>
 <body>
@@ -55,12 +56,16 @@
         <div class="brand"><div class="logo">🌿</div><div><h1>Diário da Luísa</h1><div class="sub" id="todayLabel"></div></div></div>
         <button class="ghost" id="logoutBtn">Sair</button>
       </header>
+
       <section class="hero">
         <h2>Olá, Luísa 👶</h2><p>Um registo simples para acompanharem cada ciclo.</p>
         <div class="stats">
           <div class="stat"><b id="feedCount">0</b><span>Alimentações hoje</span></div>
           <div class="stat"><b id="napTotal">0h</b><span>Sono registado hoje</span></div>
           <div class="stat"><b id="diaperCount">0</b><span>Fraldas hoje</span></div>
+          <div class="stat"><b id="formulaTotal">0 ml</b><span>Fórmula hoje</span></div>
+          <div class="stat"><b id="milkTotal">0 ml</b><span>Leite extraído hoje</span></div>
+          <div class="stat"><b id="tummyTotal">0 min</b><span>Tummy time hoje</span></div>
         </div>
       </section>
 
@@ -79,6 +84,10 @@
         <div class="grid2">
           <div><label>Início do processo</label><input id="feedStart" type="datetime-local"></div>
           <div><label>Fim do processo</label><input id="feedEnd" type="datetime-local"></div>
+        </div>
+        <div class="grid2">
+          <div><label>Fórmula ingerida (ml)</label><input id="formulaMl" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 60"></div>
+          <div><label>Leite extraído ingerido (ml)</label><input id="expressedMl" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 40"></div>
         </div>
         <label>Fralda — o que tinha?</label>
         <select id="diaper"><option value="">Não trocou / não registar</option><option value="Xixi">Xixi</option><option value="Cocó">Cocó</option><option value="Xixi e cocó">Xixi e cocó</option><option value="Seca">Seca</option></select>
@@ -106,6 +115,28 @@
       </section>
 
       <section class="card">
+        <h3>Registar banho</h3>
+        <label>Data e horário do banho</label>
+        <input id="bathDate" type="datetime-local">
+        <label>Observações (opcional)</label>
+        <textarea id="bathNotes" placeholder="Ex.: banho completo, lavagem do cabelo..."></textarea>
+        <button id="saveBath" style="width:100%;margin-top:14px">Guardar banho</button>
+        <div id="bathError" class="error"></div>
+      </section>
+
+      <section class="card">
+        <h3>Registar tummy time</h3>
+        <div class="grid2">
+          <div><label>Data e horário de início</label><input id="tummyDate" type="datetime-local"></div>
+          <div><label>Duração (minutos)</label><input id="tummyDuration" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 5"></div>
+        </div>
+        <label>Observações (opcional)</label>
+        <textarea id="tummyNotes" placeholder="Ex.: no tapete, no peito..."></textarea>
+        <button id="saveTummy" style="width:100%;margin-top:14px">Guardar tummy time</button>
+        <div id="tummyError" class="error"></div>
+      </section>
+
+      <section class="card">
         <div class="section-title"><h3>Histórico de hoje</h3><span class="tag" id="syncState">A sincronizar</span></div>
         <div id="history"><p class="muted">A carregar registos…</p></div>
       </section>
@@ -118,6 +149,7 @@
   import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getFirestore, collection, addDoc, doc, setDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+  // Configuração original do projeto Firebase — mantida.
   const firebaseConfig = {
     apiKey: "AIzaSyDpgtv7ILMArwF8CFVzVfJ9gXwHlaEL2c0",
     authDomain: "diario-luisa.firebaseapp.com",
@@ -126,19 +158,29 @@
     messagingSenderId: "596460933982",
     appId: "1:596460933982:web:180eff014dcfbf17ca35cf"
   };
+
   const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
   const familyPath = ["families","familia-luisa"];
   const entriesRef = collection(db, ...familyPath, "entries");
   const settingsRef = doc(db, ...familyPath, "settings", "routine");
   const $ = id => document.getElementById(id);
   const localISO = d => { const x = new Date(d.getTime()-d.getTimezoneOffset()*60000); return x.toISOString().slice(0,16); };
-  const today = () => new Date().toLocaleDateString("en-CA");
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  };
   const nowLocal = () => localISO(new Date());
   const fmt = value => value ? new Date(value).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}) : "—";
+  const fmtDate = value => value ? new Date(value).toLocaleDateString("pt-PT",{day:"2-digit",month:"2-digit"}) : "";
   const mins = (a,b) => a&&b ? Math.max(0,Math.round((new Date(b)-new Date(a))/60000)) : 0;
+  const safeNumber = value => Math.max(0,Number(value)||0);
+
   let allEntries = [], unsubEntries = null, unsubSettings = null;
   $("todayLabel").textContent = new Date().toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});
-  $("feedStart").value = nowLocal(); $("napStart").value = nowLocal();
+  $("feedStart").value = nowLocal();
+  $("napStart").value = nowLocal();
+  $("bathDate").value = nowLocal();
+  $("tummyDate").value = nowLocal();
 
   $("loginForm").addEventListener("submit", async e => {
     e.preventDefault(); $("loginError").textContent="";
@@ -146,68 +188,136 @@
     catch(err){ $("loginError").textContent = "Não foi possível entrar. Confirma o email e a palavra-passe."; }
   });
   $("logoutBtn").onclick = () => signOut(auth);
+
   onAuthStateChanged(auth, user => {
-    $("loginView").classList.toggle("hidden",!!user); $("appView").classList.toggle("hidden",!user);
+    $("loginView").classList.toggle("hidden",!!user);
+    $("appView").classList.toggle("hidden",!user);
     if(user){
       $("syncState").textContent="Ligado";
-      if(unsubEntries) unsubEntries(); if(unsubSettings) unsubSettings();
+      if(unsubEntries) unsubEntries();
+      if(unsubSettings) unsubSettings();
       unsubEntries = onSnapshot(query(entriesRef,orderBy("createdAt","desc")), snap => {
-        allEntries = snap.docs.map(d=>({id:d.id,...d.data()})); render();
+        allEntries = snap.docs.map(d=>({id:d.id,...d.data()}));
+        render();
       }, err => { $("syncState").textContent="Erro de ligação"; });
       unsubSettings = onSnapshot(settingsRef, snap => {
-        if(snap.exists()){ const d=snap.data(); if(d.nextFeed) $("nextFeed").value=d.nextFeed; if(d.nextNap) $("nextNap").value=d.nextNap; }
+        if(snap.exists()){
+          const d=snap.data();
+          if(d.nextFeed) $("nextFeed").value=d.nextFeed;
+          if(d.nextNap) $("nextNap").value=d.nextNap;
+        }
       });
-    } else { if(unsubEntries)unsubEntries(); if(unsubSettings)unsubSettings(); }
+    } else {
+      if(unsubEntries) unsubEntries();
+      if(unsubSettings) unsubSettings();
+    }
   });
 
   $("saveNext").onclick = async () => {
-    try { await setDoc(settingsRef,{nextFeed:$("nextFeed").value,nextNap:$("nextNap").value,updatedAt:serverTimestamp()},{merge:true}); $("nextStatus").textContent="Previsões guardadas e sincronizadas."; }
-    catch(e){ $("nextStatus").textContent="Não foi possível guardar. Verifica as regras do Firestore."; }
+    try {
+      await setDoc(settingsRef,{nextFeed:$("nextFeed").value,nextNap:$("nextNap").value,updatedAt:serverTimestamp()},{merge:true});
+      $("nextStatus").textContent="Previsões guardadas e sincronizadas.";
+    } catch(e) {
+      $("nextStatus").textContent="Não foi possível guardar. Verifica as regras do Firestore.";
+    }
   };
+
   $("saveFeed").onclick = async () => {
     $("feedError").textContent="";
     const start=$("feedStart").value, end=$("feedEnd").value;
+    const formulaMl=safeNumber($("formulaMl").value), expressedMl=safeNumber($("expressedMl").value);
     if(!start){$("feedError").textContent="Indica a hora de início da alimentação.";return;}
     if(end && new Date(end)<new Date(start)){$("feedError").textContent="A hora de fim não pode ser anterior ao início.";return;}
     try{
-      await addDoc(entriesRef,{type:"feeding",start,end:end||"",diaper:$("diaper").value,
-        leftStart:$("leftStart").value,leftEnd:$("leftEnd").value,rightStart:$("rightStart").value,rightEnd:$("rightEnd").value,
-        burpStart:$("burpStart").value,burpEnd:$("burpEnd").value,createdAt:serverTimestamp()});
-      ["feedEnd","diaper","leftStart","leftEnd","rightStart","rightEnd","burpStart","burpEnd"].forEach(id=>$(id).value="");
+      await addDoc(entriesRef,{
+        type:"feeding",start,end:end||"",diaper:$("diaper").value,
+        formulaMl,expressedMl,
+        leftStart:$("leftStart").value,leftEnd:$("leftEnd").value,
+        rightStart:$("rightStart").value,rightEnd:$("rightEnd").value,
+        burpStart:$("burpStart").value,burpEnd:$("burpEnd").value,
+        createdAt:serverTimestamp()
+      });
+      ["feedEnd","formulaMl","expressedMl","diaper","leftStart","leftEnd","rightStart","rightEnd","burpStart","burpEnd"].forEach(id=>$(id).value="");
       $("feedStart").value=nowLocal();
     }catch(e){$("feedError").textContent="Erro ao guardar. Confirma as regras de segurança do Firestore.";}
   };
+
   $("saveNap").onclick = async () => {
     $("napError").textContent="";
     const start=$("napStart").value,end=$("napEnd").value;
     if(!start||!end){$("napError").textContent="Indica o início e o fim da soneca.";return;}
     if(new Date(end)<new Date(start)){$("napError").textContent="O fim não pode ser anterior ao início.";return;}
-    try{await addDoc(entriesRef,{type:"nap",start,end,createdAt:serverTimestamp()});$("napStart").value=nowLocal();$("napEnd").value="";}
-    catch(e){$("napError").textContent="Erro ao guardar. Confirma as regras do Firestore.";}
+    try{
+      await addDoc(entriesRef,{type:"nap",start,end,createdAt:serverTimestamp()});
+      $("napStart").value=nowLocal();$("napEnd").value="";
+    }catch(e){$("napError").textContent="Erro ao guardar. Confirma as regras de segurança do Firestore.";}
+  };
+
+  $("saveBath").onclick = async () => {
+    $("bathError").textContent="";
+    const start=$("bathDate").value;
+    if(!start){$("bathError").textContent="Indica a data e o horário do banho.";return;}
+    try{
+      await addDoc(entriesRef,{type:"bath",start,notes:$("bathNotes").value.trim(),createdAt:serverTimestamp()});
+      $("bathDate").value=nowLocal();$("bathNotes").value="";
+    }catch(e){$("bathError").textContent="Erro ao guardar o banho. Verifica a ligação.";}
+  };
+
+  $("saveTummy").onclick = async () => {
+    $("tummyError").textContent="";
+    const start=$("tummyDate").value, duration=safeNumber($("tummyDuration").value);
+    if(!start){$("tummyError").textContent="Indica a data e o horário do tummy time.";return;}
+    if(!duration){$("tummyError").textContent="Indica a duração em minutos.";return;}
+    try{
+      await addDoc(entriesRef,{type:"tummy",start,duration,notes:$("tummyNotes").value.trim(),createdAt:serverTimestamp()});
+      $("tummyDate").value=nowLocal();$("tummyDuration").value="";$("tummyNotes").value="";
+    }catch(e){$("tummyError").textContent="Erro ao guardar o tummy time. Verifica a ligação.";}
   };
 
   function render(){
-    const t=today(), todays=allEntries.filter(x=>(x.start||"").slice(0,10)===t);
-    const feeds=todays.filter(x=>x.type==="feeding"), naps=todays.filter(x=>x.type==="nap");
+    const t=today();
+    const todays=allEntries.filter(x=>(x.start||"").slice(0,10)===t);
+    const feeds=todays.filter(x=>x.type==="feeding");
+    const naps=todays.filter(x=>x.type==="nap");
+    const formula=feeds.reduce((s,x)=>s+safeNumber(x.formulaMl),0);
+    const milk=feeds.reduce((s,x)=>s+safeNumber(x.expressedMl),0);
+    const tummy=todays.filter(x=>x.type==="tummy").reduce((s,x)=>s+safeNumber(x.duration),0);
+
     $("feedCount").textContent=feeds.length;
     $("diaperCount").textContent=feeds.filter(x=>x.diaper).length;
+    $("formulaTotal").textContent=formula+" ml";
+    $("milkTotal").textContent=milk+" ml";
+    $("tummyTotal").textContent=tummy+" min";
     const sleep=naps.reduce((s,n)=>s+mins(n.start,n.end),0);
     $("napTotal").textContent=Math.floor(sleep/60)+"h"+(sleep%60?String(sleep%60).padStart(2,"0"):"");
+
     $("history").innerHTML="";
     if(!todays.length){$("history").innerHTML='<p class="muted">Ainda não há registos hoje.</p>';return;}
+
     todays.forEach(x=>{
       const div=document.createElement("div");div.className="entry";
       if(x.type==="feeding"){
-        const parts=[]; if(x.diaper)parts.push("Fralda: "+x.diaper);
+        const parts=[];
+        if(x.formulaMl)parts.push("Fórmula: "+x.formulaMl+" ml");
+        if(x.expressedMl)parts.push("Leite extraído: "+x.expressedMl+" ml");
+        if(x.diaper)parts.push("Fralda: "+x.diaper);
         if(x.leftStart||x.leftEnd)parts.push("Esquerdo "+(x.leftStart||"—")+"–"+(x.leftEnd||"—"));
         if(x.rightStart||x.rightEnd)parts.push("Direito "+(x.rightStart||"—")+"–"+(x.rightEnd||"—"));
         if(x.burpStart||x.burpEnd)parts.push("Arrotar "+(x.burpStart||"—")+"–"+(x.burpEnd||"—"));
         div.innerHTML='<div class="row between"><strong>Alimentação · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end):"Sem hora de fim")+(parts.length?" · "+parts.join(" · "):"")+'</small>';
-      }else{
+      }else if(x.type==="nap"){
         div.innerHTML='<div class="row between"><strong>Soneca · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end)+" · "+mins(x.start,x.end)+" min":"Ainda a dormir")+'</small>';
+      }else if(x.type==="bath"){
+        div.innerHTML='<div class="row between"><strong>Banho · '+fmt(x.start)+'</strong><span class="tag">Registado</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
+      }else if(x.type==="tummy"){
+        div.innerHTML='<div class="row between"><strong>Tummy time · '+fmt(x.start)+'</strong><span class="tag">'+safeNumber(x.duration)+' min</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
       }
       $("history").appendChild(div);
     });
+  }
+
+  function escapeHtml(value){
+    return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   }
 </script>
 </body>
