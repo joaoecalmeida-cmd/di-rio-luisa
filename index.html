@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5f0">
+  <title>Diário da Luísa</title>
+  <style>
+    :root{--bg:#f7f5f0;--card:#fff;--ink:#24302c;--muted:#75817b;--line:#e7e8e1;--green:#557c68;--green2:#e8f0e9;--peach:#f5e7dc;--blue:#e8eef5;--shadow:0 8px 26px rgba(38,54,45,.07)}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .wrap{max-width:760px;margin:auto;padding:20px 16px 48px}
+    header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 22px}
+    .brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:15px;background:var(--green2);display:grid;place-items:center;font-size:23px}
+    h1{font-size:24px;margin:0;letter-spacing:-.5px} .sub{color:var(--muted);font-size:13px}
+    .pill{border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:var(--muted);font-size:12px;background:#fff}
+    .hero{background:linear-gradient(135deg,#eaf1e9,#f7eee7);border-radius:24px;padding:20px;margin-bottom:16px}
+    .hero h2{margin:0 0 4px;font-size:20px}.hero p{margin:0;color:#627168;font-size:14px}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+    .stat{background:rgba(255,255,255,.78);border-radius:16px;padding:12px}.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:var(--muted)}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0;box-shadow:var(--shadow)}
+    .card h3{margin:0 0 12px;font-size:17px}.row{display:flex;gap:10px;align-items:center}.between{justify-content:space-between}
+    button{border:0;border-radius:14px;padding:12px 15px;background:var(--green);color:white;font-weight:650;font-size:14px;cursor:pointer}
+    button.secondary{background:var(--green2);color:var(--green)} button.ghost{background:#f4f5f1;color:var(--ink)} button:disabled{opacity:.5}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions button{min-height:54px}
+    label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+    input,select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+    textarea{min-height:66px;resize:vertical}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .phase{display:grid;grid-template-columns:1fr 1fr;gap:9px}.phase .field{background:#fafbf8;padding:10px;border-radius:13px}
+    .phase label{margin-top:0}.phase input{padding:9px}
+    .entry{padding:13px 0;border-top:1px solid var(--line)}.entry:first-child{border-top:0}
+    .entry strong{font-size:14px}.entry small{color:var(--muted);display:block;margin-top:3px}
+    .tag{font-size:11px;padding:4px 8px;border-radius:99px;background:var(--green2);color:var(--green)}
+    .hidden{display:none!important}.muted{color:var(--muted)}.error{color:#a33;font-size:13px;margin-top:8px}.notice{font-size:12px;color:var(--muted);margin-top:10px}
+    .section-title{display:flex;justify-content:space-between;align-items:center}
+    .login{max-width:430px;margin:12vh auto;background:white;border-radius:24px;padding:24px;box-shadow:var(--shadow)}
+    .login h2{margin-top:0}.footer{text-align:center;color:var(--muted);font-size:11px;padding:18px}
+    @media(max-width:420px){.stats{gap:7px}.stat{padding:10px}.stat b{font-size:19px}.grid2{grid-template-columns:1fr}.wrap{padding:14px 12px 36px}}
+  </style>
+</head>
+<body>
+  <main id="loginView" class="login">
+    <div class="brand"><div class="logo">🌿</div><div><h1>Diário da Luísa</h1><div class="sub">Rotina partilhada da família</div></div></div>
+    <p class="muted">Entrem com a conta partilhada que criaram no Firebase.</p>
+    <form id="loginForm">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label for="password">Palavra-passe</label><input id="password" type="password" autocomplete="current-password" required>
+      <button style="width:100%;margin-top:16px">Entrar</button>
+      <div id="loginError" class="error"></div>
+    </form>
+  </main>
+
+  <div id="appView" class="hidden">
+    <div class="wrap">
+      <header>
+        <div class="brand"><div class="logo">🌿</div><div><h1>Diário da Luísa</h1><div class="sub" id="todayLabel"></div></div></div>
+        <button class="ghost" id="logoutBtn">Sair</button>
+      </header>
+      <section class="hero">
+        <h2>Olá, Luísa 👶</h2><p>Um registo simples para acompanharem cada ciclo.</p>
+        <div class="stats">
+          <div class="stat"><b id="feedCount">0</b><span>Alimentações hoje</span></div>
+          <div class="stat"><b id="napTotal">0h</b><span>Sono registado hoje</span></div>
+          <div class="stat"><b id="diaperCount">0</b><span>Fraldas hoje</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Próximos ciclos</h3>
+        <div class="grid2">
+          <div><label>Próxima alimentação</label><input id="nextFeed" type="datetime-local"></div>
+          <div><label>Próxima soneca</label><input id="nextNap" type="datetime-local"></div>
+        </div>
+        <button id="saveNext" class="secondary" style="margin-top:12px">Guardar previsão</button>
+        <div class="notice" id="nextStatus">As previsões ficam visíveis nos dois telemóveis.</div>
+      </section>
+
+      <section class="card">
+        <h3>Registar alimentação</h3>
+        <div class="grid2">
+          <div><label>Início do processo</label><input id="feedStart" type="datetime-local"></div>
+          <div><label>Fim do processo</label><input id="feedEnd" type="datetime-local"></div>
+        </div>
+        <label>Fralda — o que tinha?</label>
+        <select id="diaper"><option value="">Não trocou / não registar</option><option value="Xixi">Xixi</option><option value="Cocó">Cocó</option><option value="Xixi e cocó">Xixi e cocó</option><option value="Seca">Seca</option></select>
+        <label>Fases (início e fim)</label>
+        <div class="phase">
+          <div class="field"><label>Peito esquerdo — início</label><input id="leftStart" type="time"></div>
+          <div class="field"><label>Peito esquerdo — fim</label><input id="leftEnd" type="time"></div>
+          <div class="field"><label>Peito direito — início</label><input id="rightStart" type="time"></div>
+          <div class="field"><label>Peito direito — fim</label><input id="rightEnd" type="time"></div>
+          <div class="field"><label>Arrotar — início</label><input id="burpStart" type="time"></div>
+          <div class="field"><label>Arrotar — fim</label><input id="burpEnd" type="time"></div>
+        </div>
+        <button id="saveFeed" style="width:100%;margin-top:14px">Guardar alimentação</button>
+        <div id="feedError" class="error"></div>
+      </section>
+
+      <section class="card">
+        <h3>Registar soneca</h3>
+        <div class="grid2">
+          <div><label>Hora de início</label><input id="napStart" type="datetime-local"></div>
+          <div><label>Hora de término</label><input id="napEnd" type="datetime-local"></div>
+        </div>
+        <button id="saveNap" style="width:100%;margin-top:14px">Guardar soneca</button>
+        <div id="napError" class="error"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title"><h3>Histórico de hoje</h3><span class="tag" id="syncState">A sincronizar</span></div>
+        <div id="history"><p class="muted">A carregar registos…</p></div>
+      </section>
+      <div class="footer">Diário da Luísa · Dados sincronizados através do Firebase</div>
+    </div>
+  </div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, collection, addDoc, doc, setDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDpgtv7ILMArwF8CFVzVfJ9gXwHlaEL2c0",
+    authDomain: "diario-luisa.firebaseapp.com",
+    projectId: "diario-luisa",
+    storageBucket: "diario-luisa.firebasestorage.app",
+    messagingSenderId: "596460933982",
+    appId: "1:596460933982:web:180eff014dcfbf17ca35cf"
+  };
+  const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+  const familyPath = ["families","familia-luisa"];
+  const entriesRef = collection(db, ...familyPath, "entries");
+  const settingsRef = doc(db, ...familyPath, "settings", "routine");
+  const $ = id => document.getElementById(id);
+  const localISO = d => { const x = new Date(d.getTime()-d.getTimezoneOffset()*60000); return x.toISOString().slice(0,16); };
+  const today = () => new Date().toLocaleDateString("en-CA");
+  const nowLocal = () => localISO(new Date());
+  const fmt = value => value ? new Date(value).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}) : "—";
+  const mins = (a,b) => a&&b ? Math.max(0,Math.round((new Date(b)-new Date(a))/60000)) : 0;
+  let allEntries = [], unsubEntries = null, unsubSettings = null;
+  $("todayLabel").textContent = new Date().toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});
+  $("feedStart").value = nowLocal(); $("napStart").value = nowLocal();
+
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault(); $("loginError").textContent="";
+    try { await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value); }
+    catch(err){ $("loginError").textContent = "Não foi possível entrar. Confirma o email e a palavra-passe."; }
+  });
+  $("logoutBtn").onclick = () => signOut(auth);
+  onAuthStateChanged(auth, user => {
+    $("loginView").classList.toggle("hidden",!!user); $("appView").classList.toggle("hidden",!user);
+    if(user){
+      $("syncState").textContent="Ligado";
+      if(unsubEntries) unsubEntries(); if(unsubSettings) unsubSettings();
+      unsubEntries = onSnapshot(query(entriesRef,orderBy("createdAt","desc")), snap => {
+        allEntries = snap.docs.map(d=>({id:d.id,...d.data()})); render();
+      }, err => { $("syncState").textContent="Erro de ligação"; });
+      unsubSettings = onSnapshot(settingsRef, snap => {
+        if(snap.exists()){ const d=snap.data(); if(d.nextFeed) $("nextFeed").value=d.nextFeed; if(d.nextNap) $("nextNap").value=d.nextNap; }
+      });
+    } else { if(unsubEntries)unsubEntries(); if(unsubSettings)unsubSettings(); }
+  });
+
+  $("saveNext").onclick = async () => {
+    try { await setDoc(settingsRef,{nextFeed:$("nextFeed").value,nextNap:$("nextNap").value,updatedAt:serverTimestamp()},{merge:true}); $("nextStatus").textContent="Previsões guardadas e sincronizadas."; }
+    catch(e){ $("nextStatus").textContent="Não foi possível guardar. Verifica as regras do Firestore."; }
+  };
+  $("saveFeed").onclick = async () => {
+    $("feedError").textContent="";
+    const start=$("feedStart").value, end=$("feedEnd").value;
+    if(!start){$("feedError").textContent="Indica a hora de início da alimentação.";return;}
+    if(end && new Date(end)<new Date(start)){$("feedError").textContent="A hora de fim não pode ser anterior ao início.";return;}
+    try{
+      await addDoc(entriesRef,{type:"feeding",start,end:end||"",diaper:$("diaper").value,
+        leftStart:$("leftStart").value,leftEnd:$("leftEnd").value,rightStart:$("rightStart").value,rightEnd:$("rightEnd").value,
+        burpStart:$("burpStart").value,burpEnd:$("burpEnd").value,createdAt:serverTimestamp()});
+      ["feedEnd","diaper","leftStart","leftEnd","rightStart","rightEnd","burpStart","burpEnd"].forEach(id=>$(id).value="");
+      $("feedStart").value=nowLocal();
+    }catch(e){$("feedError").textContent="Erro ao guardar. Confirma as regras de segurança do Firestore.";}
+  };
+  $("saveNap").onclick = async () => {
+    $("napError").textContent="";
+    const start=$("napStart").value,end=$("napEnd").value;
+    if(!start||!end){$("napError").textContent="Indica o início e o fim da soneca.";return;}
+    if(new Date(end)<new Date(start)){$("napError").textContent="O fim não pode ser anterior ao início.";return;}
+    try{await addDoc(entriesRef,{type:"nap",start,end,createdAt:serverTimestamp()});$("napStart").value=nowLocal();$("napEnd").value="";}
+    catch(e){$("napError").textContent="Erro ao guardar. Confirma as regras do Firestore.";}
+  };
+
+  function render(){
+    const t=today(), todays=allEntries.filter(x=>(x.start||"").slice(0,10)===t);
+    const feeds=todays.filter(x=>x.type==="feeding"), naps=todays.filter(x=>x.type==="nap");
+    $("feedCount").textContent=feeds.length;
+    $("diaperCount").textContent=feeds.filter(x=>x.diaper).length;
+    const sleep=naps.reduce((s,n)=>s+mins(n.start,n.end),0);
+    $("napTotal").textContent=Math.floor(sleep/60)+"h"+(sleep%60?String(sleep%60).padStart(2,"0"):"");
+    $("history").innerHTML="";
+    if(!todays.length){$("history").innerHTML='<p class="muted">Ainda não há registos hoje.</p>';return;}
+    todays.forEach(x=>{
+      const div=document.createElement("div");div.className="entry";
+      if(x.type==="feeding"){
+        const parts=[]; if(x.diaper)parts.push("Fralda: "+x.diaper);
+        if(x.leftStart||x.leftEnd)parts.push("Esquerdo "+(x.leftStart||"—")+"–"+(x.leftEnd||"—"));
+        if(x.rightStart||x.rightEnd)parts.push("Direito "+(x.rightStart||"—")+"–"+(x.rightEnd||"—"));
+        if(x.burpStart||x.burpEnd)parts.push("Arrotar "+(x.burpStart||"—")+"–"+(x.burpEnd||"—"));
+        div.innerHTML='<div class="row between"><strong>Alimentação · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end):"Sem hora de fim")+(parts.length?" · "+parts.join(" · "):"")+'</small>';
+      }else{
+        div.innerHTML='<div class="row between"><strong>Soneca · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end)+" · "+mins(x.start,x.end)+" min":"Ainda a dormir")+'</small>';
+      }
+      $("history").appendChild(div);
+    });
+  }
+</script>
+</body>
+</html>
