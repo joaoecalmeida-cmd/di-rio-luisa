@@ -48,6 +48,7 @@
     .chart-value{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
     .chart-day{color:var(--muted)}
     .history-empty{padding:18px 0;color:var(--muted);font-size:14px}
+    .entry-tools{display:flex;gap:7px;margin-top:9px}.entry-tools button{font-size:11px;padding:7px 10px;border-radius:10px}.entry-tools .delete{background:#f8e9e7;color:#9b4038}
     @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:10px}.stat b{font-size:20px}.grid2{grid-template-columns:1fr}.wrap{padding:14px 12px 36px}}
   </style>
 </head>
@@ -182,7 +183,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFirestore, collection, addDoc, doc, setDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // Configuração original do projeto Firebase — mantida.
   const firebaseConfig = {
@@ -398,6 +399,16 @@
         }else{
           return;
         }
+        const tools=document.createElement("div");
+        tools.className="entry-tools";
+        const editButton=document.createElement("button");
+        editButton.type="button";editButton.className="secondary";editButton.textContent="Editar";
+        editButton.onclick=()=>editEntry(x);
+        const deleteButton=document.createElement("button");
+        deleteButton.type="button";deleteButton.className="delete";deleteButton.textContent="Apagar";
+        deleteButton.onclick=()=>removeEntry(x);
+        tools.append(editButton,deleteButton);
+        div.appendChild(tools);
         $("history").appendChild(div);
       });
     }
@@ -443,6 +454,55 @@
       });
       $("weeklyChart").appendChild(section);
     });
+  }
+
+
+  function askValue(label, current){
+    const value=window.prompt(label, current ?? "");
+    return value===null ? null : value.trim();
+  }
+  async function editEntry(entry){
+    const updates={};
+    const ask=(key,label)=>{
+      const value=askValue(label,entry[key] ?? "");
+      if(value===null) return false;
+      updates[key]=value;
+      return true;
+    };
+    if(!ask("Data e hora de início (AAAA-MM-DDTHH:MM)",entry.start)) return;
+    if(entry.type==="feeding"){
+      if(!ask("Data e hora de fim (deixa vazio se não aplicável)",entry.end||"")) return;
+      for(const [key,label] of [["formulaMl","Fórmula ingerida (ml)"],["expressedMl","Leite extraído ingerido (ml)"]]){
+        const v=askValue(label,entry[key]??0);if(v===null)return;
+        const n=Number(v);if(!Number.isFinite(n)||n<0){alert("Introduz um volume válido, igual ou superior a zero.");return;}updates[key]=n;
+      }
+      for(const [key,label] of [["diaper","Fralda (Xixi, Cocó, Xixi e cocó, Seca ou vazio)"],["leftStart","Peito esquerdo — início (HH:MM)"],["leftEnd","Peito esquerdo — fim (HH:MM)"],["rightStart","Peito direito — início (HH:MM)"],["rightEnd","Peito direito — fim (HH:MM)"],["burpStart","Arrotar — início (HH:MM)"],["burpEnd","Arrotar — fim (HH:MM)"]]) if(!ask(key,label)) return;
+      if(updates.end && new Date(updates.end)<new Date(updates.start)){alert("A hora de fim não pode ser anterior ao início.");return;}
+    }else if(entry.type==="nap"){
+      if(!ask("Data e hora de fim (AAAA-MM-DDTHH:MM)",entry.end||""))return;
+      if(updates.end && new Date(updates.end)<new Date(updates.start)){alert("O fim não pode ser anterior ao início.");return;}
+    }else if(entry.type==="bath"){
+      if(!ask("Observações do banho",entry.notes||""))return;
+    }else if(entry.type==="tummy"){
+      const v=askValue("Duração do tummy time (minutos)",entry.duration??0);if(v===null)return;
+      const n=Number(v);if(!Number.isFinite(n)||n<=0){alert("Introduz uma duração válida, superior a zero.");return;}updates.duration=n;
+      if(!ask("Observações",entry.notes||""))return;
+    }
+    try{
+      await updateDoc(doc(db,...familyPath,"entries",entry.id),{...updates,updatedAt:serverTimestamp()});
+      alert("Registo atualizado.");
+    }catch(error){
+      alert("Não foi possível editar o registo. Verifica as permissões do Firestore.");
+    }
+  }
+  async function removeEntry(entry){
+    const kind={feeding:"alimentação",nap:"soneca",bath:"banho",tummy:"tummy time"}[entry.type]||"registo";
+    if(!window.confirm("Queres mesmo apagar este "+kind+"? Esta ação não pode ser desfeita."))return;
+    try{
+      await deleteDoc(doc(db,...familyPath,"entries",entry.id));
+    }catch(error){
+      alert("Não foi possível apagar o registo. Verifica as permissões do Firestore.");
+    }
   }
 
   function escapeHtml(value){
