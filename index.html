@@ -109,8 +109,6 @@
           <div><label>Fórmula ingerida (ml)</label><input id="formulaMl" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 60"></div>
           <div><label>Leite extraído ingerido (ml)</label><input id="expressedMl" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 40"></div>
         </div>
-        <label>Fralda — o que tinha?</label>
-        <select id="diaper"><option value="">Não trocou / não registar</option><option value="Xixi">Xixi</option><option value="Cocó">Cocó</option><option value="Xixi e cocó">Xixi e cocó</option><option value="Seca">Seca</option></select>
         <label>Fases (início e fim)</label>
         <div class="phase">
           <div class="field"><label>Peito esquerdo — início</label><input id="leftStart" type="time"></div>
@@ -122,6 +120,16 @@
         </div>
         <button id="saveFeed" style="width:100%;margin-top:14px">Guardar alimentação</button>
         <div id="feedError" class="error"></div>
+      </section>
+
+      <section class="card">
+        <h3>Registar fralda</h3>
+        <label>Data e horário da troca</label>
+        <input id="diaperDate" type="datetime-local">
+        <label>O que tinha a fralda?</label>
+        <select id="diaperType"><option value="Xixi">Xixi</option><option value="Cocó">Cocó</option><option value="Xixi e cocó">Xixi e cocó</option><option value="Seca">Seca</option></select>
+        <button id="saveDiaper" style="width:100%;margin-top:14px">Guardar fralda</button>
+        <div id="diaperError" class="error"></div>
       </section>
 
       <section class="card">
@@ -178,6 +186,12 @@
       </section>
 
       <section class="card">
+        <div class="section-title"><h3>Histórico de fraldas</h3><span class="tag" id="diaperHistoryCount">0 trocas</span></div>
+        <p class="muted" style="font-size:13px;margin:0 0 12px">Registos de fraldas separados das alimentações para consulta e edição independentes.</p>
+        <div id="diaperHistory"><p class="muted">A carregar fraldas…</p></div>
+      </section>
+
+      <section class="card">
         <h3>Evolução dos últimos 7 dias</h3>
         <p class="muted" style="font-size:12px;margin:-5px 0 14px">A semana termina na data selecionada acima.</p>
         <div id="weeklyChart"><p class="muted">A carregar evolução…</p></div>
@@ -198,7 +212,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFirestore, collection, addDoc, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, doc, setDoc, updateDoc, deleteDoc, deleteField, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // Configuração original do projeto Firebase — mantida.
   const firebaseConfig = {
@@ -232,6 +246,7 @@
   $("feedStart").value = nowLocal();
   $("napStart").value = nowLocal();
   $("bathDate").value = nowLocal();
+  $("diaperDate").value = nowLocal();
   $("tummyDate").value = nowLocal();
 
   $("loginForm").addEventListener("submit", async e => {
@@ -293,16 +308,26 @@
     if(end && new Date(end)<new Date(start)){$("feedError").textContent="A hora de fim não pode ser anterior ao início.";return;}
     try{
       await addDoc(entriesRef,{
-        type:"feeding",start,end:end||"",diaper:$("diaper").value,
+        type:"feeding",start,end:end||"",
         formulaMl,expressedMl,
         leftStart:$("leftStart").value,leftEnd:$("leftEnd").value,
         rightStart:$("rightStart").value,rightEnd:$("rightEnd").value,
         burpStart:$("burpStart").value,burpEnd:$("burpEnd").value,
         createdAt:serverTimestamp()
       });
-      ["feedEnd","formulaMl","expressedMl","diaper","leftStart","leftEnd","rightStart","rightEnd","burpStart","burpEnd"].forEach(id=>$(id).value="");
+      ["feedEnd","formulaMl","expressedMl","leftStart","leftEnd","rightStart","rightEnd","burpStart","burpEnd"].forEach(id=>$(id).value="");
       $("feedStart").value=nowLocal();
     }catch(e){$("feedError").textContent="Erro ao guardar. Confirma as regras de segurança do Firestore.";}
+  };
+
+  $("saveDiaper").onclick = async () => {
+    $("diaperError").textContent="";
+    const start=$("diaperDate").value, diaper=$("diaperType").value;
+    if(!start){$("diaperError").textContent="Indica a data e o horário da troca.";return;}
+    try{
+      await addDoc(entriesRef,{type:"diaper",start,diaper,createdAt:serverTimestamp()});
+      $("diaperDate").value=nowLocal();
+    }catch(e){$("diaperError").textContent="Erro ao guardar a fralda. Verifica a ligação.";}
   };
 
   $("saveNap").onclick = async () => {
@@ -347,7 +372,7 @@
     const tummy=todays.filter(x=>x.type==="tummy").reduce((s,x)=>s+safeNumber(x.duration),0);
 
     $("feedCount").textContent=feeds.length;
-    $("diaperCount").textContent=feeds.filter(x=>x.diaper).length;
+    $("diaperCount").textContent=feeds.filter(x=>x.diaper).length+todays.filter(x=>x.type==="diaper").length;
     $("formulaTotal").textContent=formula+" ml";
     $("milkTotal").textContent=milk+" ml";
     $("tummyTotal").textContent=tummy+" min";
@@ -378,7 +403,7 @@
     const formula=feeds.reduce((s,x)=>s+safeNumber(x.formulaMl),0);
     const milk=feeds.reduce((s,x)=>s+safeNumber(x.expressedMl),0);
     const sleep=naps.reduce((s,x)=>s+mins(x.start,x.end),0);
-    const diapers=feeds.filter(x=>x.diaper).length;
+    const diapers=feeds.filter(x=>x.diaper).length+records.filter(x=>x.type==="diaper").length;
     const baths=records.filter(x=>x.type==="bath").length;
     const tummy=records.filter(x=>x.type==="tummy").reduce((s,x)=>s+safeNumber(x.duration),0);
 
@@ -400,13 +425,14 @@
           const parts=[];
           if(x.formulaMl)parts.push("Fórmula: "+x.formulaMl+" ml");
           if(x.expressedMl)parts.push("Leite extraído: "+x.expressedMl+" ml");
-          if(x.diaper)parts.push("Fralda: "+x.diaper);
           if(x.leftStart||x.leftEnd)parts.push("Peito esquerdo "+(x.leftStart||"—")+"–"+(x.leftEnd||"—"));
           if(x.rightStart||x.rightEnd)parts.push("Peito direito "+(x.rightStart||"—")+"–"+(x.rightEnd||"—"));
           if(x.burpStart||x.burpEnd)parts.push("Arrotar "+(x.burpStart||"—")+"–"+(x.burpEnd||"—"));
           div.innerHTML='<div class="row between"><strong>Alimentação · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end):"Sem hora de fim")+(parts.length?" · "+parts.map(escapeHtml).join(" · "):"")+'</small>';
         }else if(x.type==="nap"){
           div.innerHTML='<div class="row between"><strong>Soneca · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end)+" · "+mins(x.start,x.end)+" min":"Ainda a dormir")+'</small>';
+        }else if(x.type==="diaper"){
+          return;
         }else if(x.type==="bath"){
           div.innerHTML='<div class="row between"><strong>Banho · '+fmt(x.start)+'</strong><span class="tag">Registado</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
         }else if(x.type==="tummy"){
@@ -427,7 +453,26 @@
         $("history").appendChild(div);
       });
     }
+    renderDiaperHistory(records, feeds);
     renderWeekly(selected);
+  }
+
+  function renderDiaperHistory(records, feeds){
+    const diaperEvents = [
+      ...records.filter(x=>x.type==="diaper").map(x=>({...x,legacy:false})),
+      ...feeds.filter(x=>x.diaper).map(x=>({...x,legacy:true,diaper:x.diaper}))
+    ].sort((a,b)=>(b.start||"").localeCompare(a.start||""));
+    $("diaperHistoryCount").textContent=diaperEvents.length+" "+(diaperEvents.length===1?"troca":"trocas");
+    const target=$("diaperHistory");target.innerHTML="";
+    if(!diaperEvents.length){target.innerHTML='<div class="history-empty">Não existem registos de fraldas para esta data.</div>';return;}
+    diaperEvents.forEach(x=>{
+      const div=document.createElement("div");div.className="entry";
+      div.innerHTML='<div class="row between"><strong>Fralda · '+fmt(x.start)+'</strong><span class="tag">'+escapeHtml(x.diaper)+'</span></div><small>'+fmtDate(x.start)+(x.legacy?' · Registo associado a uma alimentação antiga':'')+'</small>';
+      const tools=document.createElement("div");tools.className="entry-tools";
+      const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="Editar";edit.onclick=()=>editEntry(x);
+      const del=document.createElement("button");del.type="button";del.className="delete";del.textContent="Apagar";del.onclick=()=>x.legacy?removeLegacyDiaper(x):removeEntry(x);
+      tools.append(edit,del);div.appendChild(tools);target.appendChild(div);
+    });
   }
 
   function renderWeekly(endDate){
@@ -512,12 +557,15 @@
       const g2=editGrid();
       addGridField(g2,"Fórmula ingerida (ml)","formulaMl","number",entry.formulaMl??0);
       addGridField(g2,"Leite extraído ingerido (ml)","expressedMl","number",entry.expressedMl??0);
-      addEditField("Fralda — o que tinha?","diaper","select",entry.diaper||"",{options:[["","Não trocou / não registar"],["Xixi","Xixi"],["Cocó","Cocó"],["Xixi e cocó","Xixi e cocó"],["Seca","Seca"]]});
+      if(entry.diaper!==undefined) addEditField("Fralda — o que tinha?","diaper","select",entry.diaper||"",{options:[["","Não trocou / não registar"],["Xixi","Xixi"],["Cocó","Cocó"],["Xixi e cocó","Xixi e cocó"],["Seca","Seca"]]});
       editPhaseFields(entry);
     }else if(entry.type==="nap"){
       const g=editGrid();
       addGridField(g,"Hora de início","start","datetime-local",entry.start);
       addGridField(g,"Hora de término","end","datetime-local",entry.end||"");
+    }else if(entry.type==="diaper"){
+      addEditField("Data e horário da troca","start","datetime-local",entry.start);
+      addEditField("O que tinha a fralda?","diaper","select",entry.diaper||"Xixi",{options:[["Xixi","Xixi"],["Cocó","Cocó"],["Xixi e cocó","Xixi e cocó"],["Seca","Seca"]]});
     }else if(entry.type==="bath"){
       addEditField("Data e horário do banho","start","datetime-local",entry.start);
       addEditField("Observações (opcional)","notes","textarea",entry.notes||"");
@@ -560,8 +608,14 @@
       $("editError").textContent="Não foi possível guardar. Verifica as permissões do Firestore e tenta novamente.";
     }finally{save.disabled=false;save.textContent="Guardar alterações";}
   });
+  async function removeLegacyDiaper(entry){
+    if(!window.confirm("Queres retirar o registo de fralda desta alimentação? A alimentação será mantida."))return;
+    try{await updateDoc(doc(db,...familyPath,"entries",entry.id),{diaper:deleteField(),updatedAt:serverTimestamp()});}
+    catch(error){alert("Não foi possível retirar a fralda deste registo. Verifica as permissões do Firestore.");}
+  }
+
   async function removeEntry(entry){
-    const kind={feeding:"alimentação",nap:"soneca",bath:"banho",tummy:"tummy time"}[entry.type]||"registo";
+    const kind={feeding:"alimentação",nap:"soneca",diaper:"registo de fralda",bath:"banho",tummy:"tummy time"}[entry.type]||"registo";
     if(!window.confirm("Queres mesmo apagar este "+kind+"? Esta ação não pode ser desfeita."))return;
     try{
       await deleteDoc(doc(db,...familyPath,"entries",entry.id));
