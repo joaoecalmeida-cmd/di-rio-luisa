@@ -49,6 +49,12 @@
     .chart-day{color:var(--muted)}
     .history-empty{padding:18px 0;color:var(--muted);font-size:14px}
     .entry-tools{display:flex;gap:7px;margin-top:9px}.entry-tools button{font-size:11px;padding:7px 10px;border-radius:10px}.entry-tools .delete{background:#f8e9e7;color:#9b4038}
+    .edit-overlay{position:fixed;inset:0;background:rgba(20,28,24,.58);z-index:1000;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+    .edit-panel{width:100%;max-width:620px;max-height:88dvh;overflow:auto;background:var(--bg);border-radius:22px 22px 16px 16px;padding:18px;box-shadow:0 12px 45px rgba(0,0,0,.25)}
+    .edit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-18px;background:var(--bg);padding:2px 0 12px;z-index:1}
+    .edit-head h3{margin:0;font-size:19px}.edit-fields{padding-bottom:8px}.edit-actions{display:flex;gap:10px;position:sticky;bottom:-18px;background:var(--bg);padding:12px 0 2px}.edit-actions button{flex:1}
+    .edit-fields .phase{margin-top:8px}
+    @media(min-width:650px){.edit-overlay{align-items:center}.edit-panel{border-radius:22px}}
     @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:10px}.stat b{font-size:20px}.grid2{grid-template-columns:1fr}.wrap{padding:14px 12px 36px}}
   </style>
 </head>
@@ -178,6 +184,15 @@
       </section>
       <div class="footer">Diário da Luísa · Dados sincronizados através do Firebase</div>
     </div>
+  </div>
+
+  <div id="editOverlay" class="edit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <form id="editForm" class="edit-panel">
+      <div class="edit-head"><h3 id="editTitle">Editar registo</h3><button type="button" class="ghost" id="closeEdit">Fechar</button></div>
+      <div id="editFields" class="edit-fields"></div>
+      <div id="editError" class="error" role="alert"></div>
+      <div class="edit-actions"><button type="button" class="ghost" id="cancelEdit">Cancelar</button><button type="submit" id="saveEdit">Guardar alterações</button></div>
+    </form>
   </div>
 
 <script type="module">
@@ -457,44 +472,94 @@
   }
 
 
-  function askValue(label, current){
-    const value=window.prompt(label, current ?? "");
-    return value===null ? null : value.trim();
-  }
-  async function editEntry(entry){
-    const updates={};
-    const ask=(key,label)=>{
-      const value=askValue(label,entry[key] ?? "");
-      if(value===null) return false;
-      updates[key]=value;
-      return true;
-    };
-    if(!ask("Data e hora de início (AAAA-MM-DDTHH:MM)",entry.start)) return;
-    if(entry.type==="feeding"){
-      if(!ask("Data e hora de fim (deixa vazio se não aplicável)",entry.end||"")) return;
-      for(const [key,label] of [["formulaMl","Fórmula ingerida (ml)"],["expressedMl","Leite extraído ingerido (ml)"]]){
-        const v=askValue(label,entry[key]??0);if(v===null)return;
-        const n=Number(v);if(!Number.isFinite(n)||n<0){alert("Introduz um volume válido, igual ou superior a zero.");return;}updates[key]=n;
-      }
-      for(const [key,label] of [["diaper","Fralda (Xixi, Cocó, Xixi e cocó, Seca ou vazio)"],["leftStart","Peito esquerdo — início (HH:MM)"],["leftEnd","Peito esquerdo — fim (HH:MM)"],["rightStart","Peito direito — início (HH:MM)"],["rightEnd","Peito direito — fim (HH:MM)"],["burpStart","Arrotar — início (HH:MM)"],["burpEnd","Arrotar — fim (HH:MM)"]]) if(!ask(key,label)) return;
-      if(updates.end && new Date(updates.end)<new Date(updates.start)){alert("A hora de fim não pode ser anterior ao início.");return;}
-    }else if(entry.type==="nap"){
-      if(!ask("Data e hora de fim (AAAA-MM-DDTHH:MM)",entry.end||""))return;
-      if(updates.end && new Date(updates.end)<new Date(updates.start)){alert("O fim não pode ser anterior ao início.");return;}
-    }else if(entry.type==="bath"){
-      if(!ask("Observações do banho",entry.notes||""))return;
-    }else if(entry.type==="tummy"){
-      const v=askValue("Duração do tummy time (minutos)",entry.duration??0);if(v===null)return;
-      const n=Number(v);if(!Number.isFinite(n)||n<=0){alert("Introduz uma duração válida, superior a zero.");return;}updates.duration=n;
-      if(!ask("Observações",entry.notes||""))return;
+  let editingEntry=null;
+  const editOverlay=$("editOverlay"), editFields=$("editFields"), editForm=$("editForm");
+  function addEditField(label,key,type="text",value="",opts={}){
+    const wrap=document.createElement("div");
+    if(opts.full) wrap.style.gridColumn="1 / -1";
+    const lab=document.createElement("label");lab.textContent=label;lab.htmlFor="edit_"+key;
+    const input=type==="select"?document.createElement("select"):type==="textarea"?document.createElement("textarea"):document.createElement("input");
+    input.id="edit_"+key;input.name=key;
+    if(type!=="select"&&type!=="textarea")input.type=type;
+    if(type==="number"){input.min=opts.min??"0";input.step=opts.step??"1";input.inputMode="numeric";}
+    if(type==="select"){
+      (opts.options||[]).forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;input.appendChild(o);});
     }
+    input.value=value??"";
+    if(opts.placeholder)input.placeholder=opts.placeholder;
+    wrap.append(lab,input);editFields.appendChild(wrap);
+  }
+  function editGrid(){const grid=document.createElement("div");grid.className="grid2";editFields.appendChild(grid);return grid;}
+  function addGridField(grid,...args){const before=editFields.lastElementChild;addEditField(...args);const field=editFields.lastElementChild;grid.appendChild(field);}
+  function editPhaseFields(entry){
+    const title=document.createElement("label");title.textContent="Fases (início e fim)";editFields.appendChild(title);
+    const phase=document.createElement("div");phase.className="phase";editFields.appendChild(phase);
+    for(const [key,label] of [["leftStart","Peito esquerdo — início"],["leftEnd","Peito esquerdo — fim"],["rightStart","Peito direito — início"],["rightEnd","Peito direito — fim"],["burpStart","Arrotar — início"],["burpEnd","Arrotar — fim"]]){
+      const field=document.createElement("div");field.className="field";
+      const lab=document.createElement("label");lab.textContent=label;lab.htmlFor="edit_"+key;
+      const input=document.createElement("input");input.type="time";input.id="edit_"+key;input.name=key;input.value=entry[key]||"";
+      field.append(lab,input);phase.appendChild(field);
+    }
+  }
+  function editEntry(entry){
+    editingEntry=entry;editFields.innerHTML="";$("editError").textContent="";
+    const title={feeding:"Editar alimentação",nap:"Editar soneca",bath:"Editar banho",tummy:"Editar tummy time"}[entry.type]||"Editar registo";
+    $("editTitle").textContent=title;
+    if(entry.type==="feeding"){
+      const g=editGrid();
+      addGridField(g,"Início do processo","start","datetime-local",entry.start);
+      addGridField(g,"Fim do processo","end","datetime-local",entry.end||"");
+      const g2=editGrid();
+      addGridField(g2,"Fórmula ingerida (ml)","formulaMl","number",entry.formulaMl??0);
+      addGridField(g2,"Leite extraído ingerido (ml)","expressedMl","number",entry.expressedMl??0);
+      addEditField("Fralda — o que tinha?","diaper","select",entry.diaper||"",{options:[["","Não trocou / não registar"],["Xixi","Xixi"],["Cocó","Cocó"],["Xixi e cocó","Xixi e cocó"],["Seca","Seca"]]});
+      editPhaseFields(entry);
+    }else if(entry.type==="nap"){
+      const g=editGrid();
+      addGridField(g,"Hora de início","start","datetime-local",entry.start);
+      addGridField(g,"Hora de término","end","datetime-local",entry.end||"");
+    }else if(entry.type==="bath"){
+      addEditField("Data e horário do banho","start","datetime-local",entry.start);
+      addEditField("Observações (opcional)","notes","textarea",entry.notes||"");
+    }else if(entry.type==="tummy"){
+      const g=editGrid();
+      addGridField(g,"Data e horário de início","start","datetime-local",entry.start);
+      addGridField(g,"Duração (minutos)","duration","number",entry.duration??"",{min:"1"});
+      addEditField("Observações (opcional)","notes","textarea",entry.notes||"");
+    }
+    editOverlay.classList.remove("hidden");
+    document.body.style.overflow="hidden";
+    const first=editFields.querySelector("input,select,textarea");if(first)first.focus();
+  }
+  function closeEdit(){editOverlay.classList.add("hidden");document.body.style.overflow="";editingEntry=null;}
+  $("closeEdit").onclick=closeEdit;$("cancelEdit").onclick=closeEdit;
+  editOverlay.addEventListener("click",e=>{if(e.target===editOverlay)closeEdit();});
+  editForm.addEventListener("submit",async e=>{
+    e.preventDefault();if(!editingEntry)return;
+    const entry=editingEntry, updates={};
+    editFields.querySelectorAll("input,select,textarea").forEach(el=>{
+      const key=el.name;
+      updates[key]=el.type==="number"?Number(el.value||0):el.value.trim();
+    });
+    const error=$("editError");error.textContent="";
+    if(!updates.start){error.textContent="Indica a data e a hora de início.";return;}
+    if((entry.type==="feeding"||entry.type==="nap")&&updates.end&&new Date(updates.end)<new Date(updates.start)){
+      error.textContent="A hora de fim não pode ser anterior ao início.";return;
+    }
+    if(entry.type==="tummy"&&(!Number.isFinite(updates.duration)||updates.duration<=0)){
+      error.textContent="Indica uma duração válida, superior a zero.";return;
+    }
+    if(entry.type==="feeding"&&[updates.formulaMl,updates.expressedMl].some(v=>!Number.isFinite(v)||v<0)){
+      error.textContent="Os volumes têm de ser números iguais ou superiores a zero.";return;
+    }
+    const save=$("saveEdit");save.disabled=true;save.textContent="A guardar…";
     try{
       await updateDoc(doc(db,...familyPath,"entries",entry.id),{...updates,updatedAt:serverTimestamp()});
-      alert("Registo atualizado.");
+      closeEdit();
     }catch(error){
-      alert("Não foi possível editar o registo. Verifica as permissões do Firestore.");
-    }
-  }
+      $("editError").textContent="Não foi possível guardar. Verifica as permissões do Firestore e tenta novamente.";
+    }finally{save.disabled=false;save.textContent="Guardar alterações";}
+  });
   async function removeEntry(entry){
     const kind={feeding:"alimentação",nap:"soneca",bath:"banho",tummy:"tummy time"}[entry.type]||"registo";
     if(!window.confirm("Queres mesmo apagar este "+kind+"? Esta ação não pode ser desfeita."))return;
