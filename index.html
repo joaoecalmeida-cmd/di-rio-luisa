@@ -35,6 +35,19 @@
     .section-title{display:flex;justify-content:space-between;align-items:center}
     .login{max-width:430px;margin:12vh auto;background:white;border-radius:24px;padding:24px;box-shadow:var(--shadow)}
     .login h2{margin-top:0}.footer{text-align:center;color:var(--muted);font-size:11px;padding:18px}
+
+    .history-controls{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}
+    .history-controls button{padding:10px}
+    .history-controls input{text-align:center;font-weight:650}
+    .history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+    .history-stat{background:#f7f8f4;border-radius:13px;padding:10px;min-width:0}
+    .history-stat b{display:block;font-size:18px}.history-stat span{font-size:10px;color:var(--muted)}
+    .chart-row{display:grid;grid-template-columns:86px 1fr 48px;gap:8px;align-items:center;margin:10px 0;font-size:11px}
+    .chart-track{height:11px;border-radius:99px;background:#eef1eb;overflow:hidden}
+    .chart-bar{height:100%;border-radius:99px;background:var(--green);min-width:0}
+    .chart-value{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+    .chart-day{color:var(--muted)}
+    .history-empty{padding:18px 0;color:var(--muted);font-size:14px}
     @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:10px}.stat b{font-size:20px}.grid2{grid-template-columns:1fr}.wrap{padding:14px 12px 36px}}
   </style>
 </head>
@@ -137,8 +150,30 @@
       </section>
 
       <section class="card">
-        <div class="section-title"><h3>Histórico de hoje</h3><span class="tag" id="syncState">A sincronizar</span></div>
+        <div class="section-title"><h3>Histórico diário</h3><span class="tag" id="syncState">A sincronizar</span></div>
+        <p class="muted" style="font-size:13px;margin:0 0 12px">Escolhe qualquer data para consultar os registos guardados.</p>
+        <div class="history-controls">
+          <button type="button" class="secondary" id="historyPrev" aria-label="Dia anterior">‹</button>
+          <input id="historyDate" type="date" aria-label="Data do histórico">
+          <button type="button" class="secondary" id="historyNext" aria-label="Dia seguinte">›</button>
+        </div>
+        <button type="button" class="ghost" id="historyToday" style="width:100%;margin-top:8px">Voltar a hoje</button>
+        <div class="history-summary">
+          <div class="history-stat"><b id="histFeeds">0</b><span>Alimentações</span></div>
+          <div class="history-stat"><b id="histFormula">0 ml</b><span>Fórmula</span></div>
+          <div class="history-stat"><b id="histMilk">0 ml</b><span>Leite extraído</span></div>
+          <div class="history-stat"><b id="histSleep">0h</b><span>Sono</span></div>
+          <div class="history-stat"><b id="histDiapers">0</b><span>Fraldas registadas</span></div>
+          <div class="history-stat"><b id="histBaths">0</b><span>Banhos</span></div>
+          <div class="history-stat"><b id="histTummy">0 min</b><span>Tummy time</span></div>
+        </div>
         <div id="history"><p class="muted">A carregar registos…</p></div>
+      </section>
+
+      <section class="card">
+        <h3>Evolução dos últimos 7 dias</h3>
+        <p class="muted" style="font-size:12px;margin:-5px 0 14px">A semana termina na data selecionada acima.</p>
+        <div id="weeklyChart"><p class="muted">A carregar evolução…</p></div>
       </section>
       <div class="footer">Diário da Luísa · Dados sincronizados através do Firebase</div>
     </div>
@@ -177,6 +212,7 @@
 
   let allEntries = [], unsubEntries = null, unsubSettings = null;
   $("todayLabel").textContent = new Date().toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});
+  $("historyDate").value = today();
   $("feedStart").value = nowLocal();
   $("napStart").value = nowLocal();
   $("bathDate").value = nowLocal();
@@ -188,6 +224,17 @@
     catch(err){ $("loginError").textContent = "Não foi possível entrar. Confirma o email e a palavra-passe."; }
   });
   $("logoutBtn").onclick = () => signOut(auth);
+
+  function shiftHistoryDate(days){
+    const current = parseDateKey($("historyDate").value || today());
+    current.setDate(current.getDate()+days);
+    $("historyDate").value = dateKey(current);
+    renderHistory();
+  }
+  $("historyPrev").onclick = () => shiftHistoryDate(-1);
+  $("historyNext").onclick = () => shiftHistoryDate(1);
+  $("historyToday").onclick = () => { $("historyDate").value=today(); renderHistory(); };
+  $("historyDate").addEventListener("change", renderHistory);
 
   onAuthStateChanged(auth, user => {
     $("loginView").classList.toggle("hidden",!!user);
@@ -290,29 +337,111 @@
     $("tummyTotal").textContent=tummy+" min";
     const sleep=naps.reduce((s,n)=>s+mins(n.start,n.end),0);
     $("napTotal").textContent=Math.floor(sleep/60)+"h"+(sleep%60?String(sleep%60).padStart(2,"0"):"");
+    renderHistory();
+  }
+
+  function parseDateKey(key){
+    const [y,m,d]=key.split("-").map(Number);
+    return new Date(y,m-1,d,12,0,0,0);
+  }
+  function dateKey(date){
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+  }
+  function addDays(key, amount){
+    const d=parseDateKey(key);d.setDate(d.getDate()+amount);return dateKey(d);
+  }
+  function entriesForDate(key){
+    return allEntries.filter(x=>(x.start||"").slice(0,10)===key)
+      .sort((a,b)=>(b.start||"").localeCompare(a.start||""));
+  }
+  function renderHistory(){
+    const selected=$("historyDate").value || today();
+    const records=entriesForDate(selected);
+    const feeds=records.filter(x=>x.type==="feeding");
+    const naps=records.filter(x=>x.type==="nap");
+    const formula=feeds.reduce((s,x)=>s+safeNumber(x.formulaMl),0);
+    const milk=feeds.reduce((s,x)=>s+safeNumber(x.expressedMl),0);
+    const sleep=naps.reduce((s,x)=>s+mins(x.start,x.end),0);
+    const diapers=feeds.filter(x=>x.diaper).length;
+    const baths=records.filter(x=>x.type==="bath").length;
+    const tummy=records.filter(x=>x.type==="tummy").reduce((s,x)=>s+safeNumber(x.duration),0);
+
+    $("histFeeds").textContent=feeds.length;
+    $("histFormula").textContent=formula+" ml";
+    $("histMilk").textContent=milk+" ml";
+    $("histSleep").textContent=Math.floor(sleep/60)+"h"+(sleep%60?String(sleep%60).padStart(2,"0"):"");
+    $("histDiapers").textContent=diapers;
+    $("histBaths").textContent=baths;
+    $("histTummy").textContent=tummy+" min";
 
     $("history").innerHTML="";
-    if(!todays.length){$("history").innerHTML='<p class="muted">Ainda não há registos hoje.</p>';return;}
+    if(!records.length){
+      $("history").innerHTML='<div class="history-empty">Não existem registos para esta data.</div>';
+    }else{
+      records.forEach(x=>{
+        const div=document.createElement("div");div.className="entry";
+        if(x.type==="feeding"){
+          const parts=[];
+          if(x.formulaMl)parts.push("Fórmula: "+x.formulaMl+" ml");
+          if(x.expressedMl)parts.push("Leite extraído: "+x.expressedMl+" ml");
+          if(x.diaper)parts.push("Fralda: "+x.diaper);
+          if(x.leftStart||x.leftEnd)parts.push("Peito esquerdo "+(x.leftStart||"—")+"–"+(x.leftEnd||"—"));
+          if(x.rightStart||x.rightEnd)parts.push("Peito direito "+(x.rightStart||"—")+"–"+(x.rightEnd||"—"));
+          if(x.burpStart||x.burpEnd)parts.push("Arrotar "+(x.burpStart||"—")+"–"+(x.burpEnd||"—"));
+          div.innerHTML='<div class="row between"><strong>Alimentação · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end):"Sem hora de fim")+(parts.length?" · "+parts.map(escapeHtml).join(" · "):"")+'</small>';
+        }else if(x.type==="nap"){
+          div.innerHTML='<div class="row between"><strong>Soneca · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end)+" · "+mins(x.start,x.end)+" min":"Ainda a dormir")+'</small>';
+        }else if(x.type==="bath"){
+          div.innerHTML='<div class="row between"><strong>Banho · '+fmt(x.start)+'</strong><span class="tag">Registado</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
+        }else if(x.type==="tummy"){
+          div.innerHTML='<div class="row between"><strong>Tummy time · '+fmt(x.start)+'</strong><span class="tag">'+safeNumber(x.duration)+' min</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
+        }else{
+          return;
+        }
+        $("history").appendChild(div);
+      });
+    }
+    renderWeekly(selected);
+  }
 
-    todays.forEach(x=>{
-      const div=document.createElement("div");div.className="entry";
-      if(x.type==="feeding"){
-        const parts=[];
-        if(x.formulaMl)parts.push("Fórmula: "+x.formulaMl+" ml");
-        if(x.expressedMl)parts.push("Leite extraído: "+x.expressedMl+" ml");
-        if(x.diaper)parts.push("Fralda: "+x.diaper);
-        if(x.leftStart||x.leftEnd)parts.push("Esquerdo "+(x.leftStart||"—")+"–"+(x.leftEnd||"—"));
-        if(x.rightStart||x.rightEnd)parts.push("Direito "+(x.rightStart||"—")+"–"+(x.rightEnd||"—"));
-        if(x.burpStart||x.burpEnd)parts.push("Arrotar "+(x.burpStart||"—")+"–"+(x.burpEnd||"—"));
-        div.innerHTML='<div class="row between"><strong>Alimentação · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end):"Sem hora de fim")+(parts.length?" · "+parts.join(" · "):"")+'</small>';
-      }else if(x.type==="nap"){
-        div.innerHTML='<div class="row between"><strong>Soneca · '+fmt(x.start)+'</strong><span class="tag">'+(x.end?"Concluída":"Em curso")+'</span></div><small>'+(x.end?"Fim "+fmt(x.end)+" · "+mins(x.start,x.end)+" min":"Ainda a dormir")+'</small>';
-      }else if(x.type==="bath"){
-        div.innerHTML='<div class="row between"><strong>Banho · '+fmt(x.start)+'</strong><span class="tag">Registado</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
-      }else if(x.type==="tummy"){
-        div.innerHTML='<div class="row between"><strong>Tummy time · '+fmt(x.start)+'</strong><span class="tag">'+safeNumber(x.duration)+' min</span></div><small>'+fmtDate(x.start)+(x.notes?" · "+escapeHtml(x.notes):"")+'</small>';
-      }
-      $("history").appendChild(div);
+  function renderWeekly(endDate){
+    const keys=Array.from({length:7},(_,i)=>addDays(endDate,i-6));
+    const days=keys.map(key=>{
+      const list=entriesForDate(key);
+      const feeds=list.filter(x=>x.type==="feeding");
+      const naps=list.filter(x=>x.type==="nap");
+      return {
+        key,
+        label:parseDateKey(key).toLocaleDateString("pt-PT",{weekday:"short",day:"2-digit"}).replace(".",""),
+        milk:feeds.reduce((s,x)=>s+safeNumber(x.formulaMl)+safeNumber(x.expressedMl),0),
+        sleep:naps.reduce((s,x)=>s+mins(x.start,x.end),0),
+        tummy:list.filter(x=>x.type==="tummy").reduce((s,x)=>s+safeNumber(x.duration),0)
+      };
+    });
+    const metrics=[
+      {name:"Leite total",unit:"ml",key:"milk"},
+      {name:"Sono",unit:"h",key:"sleep",convert:v=>Math.round(v/60*10)/10},
+      {name:"Tummy time",unit:"min",key:"tummy"}
+    ];
+    $("weeklyChart").innerHTML="";
+    metrics.forEach(metric=>{
+      const section=document.createElement("div");
+      section.style.marginBottom="16px";
+      const heading=document.createElement("strong");
+      heading.textContent=metric.name;heading.style.fontSize="13px";
+      section.appendChild(heading);
+      const raw=days.map(d=>d[metric.key]);
+      const values=raw.map(v=>metric.convert?metric.convert(v):v);
+      const max=Math.max(...values,1);
+      days.forEach((day,i)=>{
+        const row=document.createElement("div");row.className="chart-row";
+        const label=document.createElement("span");label.className="chart-day";label.textContent=day.label;
+        const track=document.createElement("div");track.className="chart-track";
+        const bar=document.createElement("div");bar.className="chart-bar";bar.style.width=(values[i]/max*100)+"%";track.appendChild(bar);
+        const value=document.createElement("span");value.className="chart-value";value.textContent=values[i]+" "+metric.unit;
+        row.append(label,track,value);section.appendChild(row);
+      });
+      $("weeklyChart").appendChild(section);
     });
   }
 
